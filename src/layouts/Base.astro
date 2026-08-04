@@ -1,0 +1,117 @@
+---
+import '../styles/global.css';
+import { VIGENCIA } from '../lib/tabelas-2026.ts';
+
+interface Props {
+  titulo: string;
+  descricao: string;
+  /** JSON-LD adicional específico da página. */
+  schema?: Record<string, unknown> | Record<string, unknown>[];
+}
+
+const { titulo, descricao, schema } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? 'https://exemplo.com.br');
+const rotaAtual = Astro.url.pathname;
+
+const organizacao = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Calculadoras Fiscais 2026',
+  inLanguage: 'pt-BR',
+  url: (Astro.site ?? new URL('https://exemplo.com.br')).toString(),
+};
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descricao} />
+    <link rel="canonical" href={canonical.toString()} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descricao} />
+    <meta property="og:locale" content="pt_BR" />
+    <meta name="theme-color" content="#f5391a" />
+    <meta name="robots" content="index,follow,max-snippet:-1" />
+    <link
+      rel="preload"
+      href="/fonts/Outfit-Variable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(organizacao)} />
+    {schema && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />}
+  </head>
+  <body>
+    <header class="topo">
+      <div class="wrap">
+        <a class="marca" href="/">Calculadoras Fiscais {VIGENCIA.anoBase}</a>
+        <nav class="nav" aria-label="Principal">
+          <a
+            href="/calculadora-tributaria/"
+            aria-current={rotaAtual.startsWith('/calculadora-tributaria') ? 'page' : undefined}
+            >Tributária</a
+          >
+          <a
+            href="/calculadora-clt-vs-pj/"
+            aria-current={rotaAtual.startsWith('/calculadora-clt-vs-pj') ? 'page' : undefined}
+            >CLT × PJ</a
+          >
+          <a href="/#fontes">Fontes legais</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="rodape">
+      <div class="wrap">
+        <p>
+          Parâmetros legais verificados em {
+            new Date(VIGENCIA.verificadoEm).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+          }. Os cálculos são simulações informativas e não substituem a análise de
+          contador ou advogado sobre o caso concreto.
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      import { aplicarMascara, type TipoMascara } from '../lib/mascara.ts';
+
+      // Máscara de entrada. Roda na fase de CAPTURA para que, quando o listener
+      // da calculadora receber o mesmo evento, o campo já esteja formatado.
+      document.addEventListener(
+        'input',
+        (evento) => {
+          const alvo = evento.target as HTMLInputElement | null;
+          const tipo = alvo?.dataset?.mascara as TipoMascara | undefined;
+          if (!alvo || !tipo) return;
+          const formatado = aplicarMascara(tipo, alvo.value);
+          if (alvo.value !== formatado) alvo.value = formatado;
+        },
+        true,
+      );
+
+      // Selo de "campo preenchido", válido para qualquer .controle da página.
+      function marcarPreenchidos(raiz: ParentNode = document) {
+        for (const controle of raiz.querySelectorAll<HTMLElement>('.controle')) {
+          const input = controle.querySelector('input');
+          if (!input) continue;
+          const bruto = input.value.replace(/[^\d,.-]/g, '');
+          const numero = Number.parseFloat(bruto.replace(/\./g, '').replace(',', '.'));
+          controle.classList.toggle('preenchido', Number.isFinite(numero) && numero > 0);
+        }
+      }
+
+      document.addEventListener('input', () => marcarPreenchidos());
+      document.addEventListener('change', () => marcarPreenchidos());
+      marcarPreenchidos();
+    </script>
+  </body>
+</html>

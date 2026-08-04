@@ -1,0 +1,119 @@
+---
+import Base from '../layouts/Base.astro';
+import {
+  INSS_EMPREGADO,
+  REDUTOR_IRRF,
+  SALARIO_MINIMO,
+  SIMPLES,
+} from '../lib/tabelas-2026.ts';
+
+const titulo = 'Calculadoras fiscais 2026: tributária e CLT vs PJ';
+const descricao =
+  'Duas calculadoras com as tabelas oficiais de 2026: INSS, IRRF com o redutor da Lei 15.270/2025, Simples Nacional, Lucro Presumido e a comparação completa entre CLT e PJ.';
+
+const parametros = [
+  ['Salário mínimo', `R$ ${SALARIO_MINIMO.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 'Portaria Interministerial MPS/MF nº 13/2026'],
+  ['Teto do INSS', `R$ ${INSS_EMPREGADO.teto.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 'Portaria Interministerial MPS/MF nº 13/2026'],
+  ['Desconto máximo do INSS', `R$ ${INSS_EMPREGADO.descontoMaximo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 'Portaria Interministerial MPS/MF nº 13/2026'],
+  ['Isenção efetiva do IRRF', `R$ ${REDUTOR_IRRF.isencaoIntegralAte.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 'Lei nº 15.270/2025'],
+  ['Fim do redutor do IRRF', `R$ ${REDUTOR_IRRF.limiteRendimento.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 'Lei nº 15.270/2025'],
+  ['Limite do Simples Nacional', `R$ ${SIMPLES.limiteAnual.toLocaleString('pt-BR')}/ano`, 'LC nº 123/2006'],
+  ['Corte do Fator R', `${(SIMPLES.fatorRCorte * 100).toFixed(0)}%`, 'LC nº 123/2006, art. 18, §5º-J e §5º-M'],
+];
+---
+
+<Base titulo={titulo} descricao={descricao}>
+  <div class="wrap">
+    <header class="hero">
+      <h1>Duas calculadoras, uma base legal só</h1>
+      <p class="subtitulo">
+        Todos os parâmetros vêm de um único arquivo com a norma de origem declarada, e
+        cada número está travado por teste automatizado. Quando a lei muda, muda em um
+        lugar, e as duas calculadoras acompanham.
+      </p>
+    </header>
+
+    <div class="grid-2" style="margin-bottom: 48px">
+      <a class="cartao-link" href="/calculadora-tributaria/">
+        <h2>Calculadora tributária</h2>
+        <p>
+          Pessoa física: INSS progressivo, IRRF com o redutor da Lei 15.270/2025 e a
+          escolha automática entre deduções legais e desconto simplificado. Pessoa
+          jurídica: DAS do Simples Nacional com Fator R, Lucro Presumido de serviços e a
+          retirada do sócio até o último centavo.
+        </p>
+      </a>
+      <a class="cartao-link" href="/calculadora-clt-vs-pj/">
+        <h2>CLT × PJ</h2>
+        <p>
+          O pacote CLT inteiro, com 13º, férias com terço e FGTS, contra a retirada líquida
+          de uma PJ. Inclui o ponto de equilíbrio: quanto a empresa precisa faturar para
+          empatar com a proposta com carteira assinada.
+        </p>
+      </a>
+    </div>
+
+    <section class="card" id="fontes">
+      <h2>Parâmetros em vigor</h2>
+      <div class="tabela-rolavel">
+        <table>
+          <thead>
+            <tr>
+              <th>Parâmetro</th>
+              <th class="num">Valor</th>
+              <th>Norma</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              parametros.map(([nome, valor, norma]) => (
+                <tr>
+                  <td>{nome}</td>
+                  <td class="num">{valor}</td>
+                  <td style="color: var(--text-muted)">{norma}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="legal">
+      <div class="wrap-estreito" style="padding: 0">
+        <h2>Três coisas que mudaram em 2026</h2>
+
+        <h3>1. A isenção do IR é um redutor, não uma faixa nova</h3>
+        <p>
+          A Lei 15.270/2025 não mexeu na tabela progressiva. Ela criou um redutor
+          aplicado sobre o imposto apurado, que decresce linearmente e zera em
+          R$ 7.350,00. O efeito é isenção integral até R$ 5.000 e uma rampa até
+          R$ 7.350, e não um degrau.
+        </p>
+
+        <h3>2. Dividendos deixaram de ser sempre isentos</h3>
+        <p>
+          Acima de R$ 50 mil por mês, pagos por uma mesma empresa a uma mesma pessoa
+          física, incide IRRF de 10% sobre o total distribuído no mês. Como a incidência
+          é sobre o total e não sobre o excedente, existe uma faixa em que distribuir
+          mais rende menos.
+        </p>
+
+        <h3>3. O Lucro Presumido ficou mais caro acima de R$ 5 milhões</h3>
+        <p>
+          A LC 224/2025 majorou em 10% os percentuais de presunção sobre a parcela da
+          receita anual que exceder R$ 5 milhões. Para serviços, 32% viram 35,2% nessa
+          parcela.
+        </p>
+
+        <h3>E uma que ainda não mudou</h3>
+        <p>
+          As alíquotas-teste de CBS (0,9%) e IBS (0,1%) já aparecem no documento fiscal,
+          mas 2026 é ano de calibragem: quem cumpre as obrigações acessórias fica
+          dispensado do recolhimento e o que for pago se compensa com PIS/COFINS. Carga
+          adicional em 2026: zero.
+        </p>
+      </div>
+    </section>
+  </div>
+</Base>
