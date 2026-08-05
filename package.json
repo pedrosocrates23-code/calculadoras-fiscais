@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "node --test src/lib/*.test.ts",
-    "check": "astro check"
+    "check": "astro check",
+    "validar:oficial": "node --experimental-strip-types scripts/validar-api-oficial.mjs"
   },
   "dependencies": {
     "astro": "^5.6.1"

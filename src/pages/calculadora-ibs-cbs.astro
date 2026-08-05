@@ -183,6 +183,54 @@ const schema = [
       </div>
 
       <div class="aviso" id="op-aviso" hidden></div>
+
+      <div class="card" style="margin-top: 20px" id="bloco-oficial">
+        <h3>Conferir na Calculadora oficial da Receita Federal</h3>
+        <p class="dica" style="margin-bottom: 16px">
+          Envia esta operação à Calculadora da Reforma Tributária (RFB/Serpro, piloto do
+          Regime Geral) e mostra o resultado oficial ao lado do nosso. O NCM determina o
+          enquadramento na tabela oficial CST × cClassTrib.
+        </p>
+        <div class="grid-campos" style="margin-bottom: 18px">
+          <div class="campo">
+            <div class="rotulo-linha">
+              <label for="of-ncm">NCM do produto</label>
+              <button type="button" class="ajuda"
+                data-dica="Código de 8 dígitos da Nomenclatura Comum do Mercosul, sem pontos. Ex.: 24021000."
+                aria-label="Código de 8 dígitos da Nomenclatura Comum do Mercosul, sem pontos. Ex.: 24021000.">
+                <span aria-hidden="true">?</span>
+              </button>
+            </div>
+            <div class="controle">
+              <input type="text" id="of-ncm" inputmode="numeric" maxlength="8" placeholder="24021000" autocomplete="off" />
+              <span class="marca-ok" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="of-uf">UF da operação</label>
+            <div class="controle">
+              <input type="text" id="of-uf" maxlength="2" value="SP" autocomplete="off" style="text-transform: uppercase" />
+              <span class="marca-ok" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="campo">
+            <div class="rotulo-linha">
+              <label for="of-municipio">Município (código IBGE)</label>
+              <button type="button" class="ajuda"
+                data-dica="Código IBGE de 7 dígitos. 3550308 é São Paulo capital."
+                aria-label="Código IBGE de 7 dígitos. 3550308 é São Paulo capital.">
+                <span aria-hidden="true">?</span>
+              </button>
+            </div>
+            <div class="controle">
+              <input type="text" id="of-municipio" inputmode="numeric" maxlength="7" value="3550308" autocomplete="off" />
+              <span class="marca-ok" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+        <button class="btn" type="button" id="of-btn">Consultar API oficial</button>
+        <div class="aviso" id="of-resultado" hidden style="margin-top: 18px"></div>
+      </div>
       </div>
     </section>
 
@@ -434,6 +482,10 @@ const schema = [
             <span class="norma">Leis nº 9.718/1998, 10.637/2002 e 10.833/2003:</span>
             <span class="oque">PIS/COFINS cumulativo (3,65%) e não cumulativo (9,25%) usados no comparador.</span>
           </li>
+          <li>
+            <span class="norma">Calculadora oficial da Reforma Tributária (RFB/Serpro):</span>
+            <span class="oque">motor público do Regime Geral em piloto-cbs.tributos.gov.br. O motor desta página é validado automaticamente contra a API oficial (script validar-api-oficial), e o botão de conferência envia sua operação à fonte oficial via proxy.</span>
+          </li>
         </ul>
       </div>
     </section>
@@ -447,6 +499,7 @@ const schema = [
     compararSistemas,
     type Tratamento,
   } from '../lib/reforma.ts';
+  // `calcularOperacao` também alimenta a conferência contra a API oficial.
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -542,6 +595,86 @@ const schema = [
   });
   formOp.addEventListener('change', () => {
     if (!resultadosOp.hidden) calcularOp();
+  });
+
+  // ------------------------------------------- conferência na API oficial
+  const btnOficial = $<HTMLButtonElement>('of-btn');
+  const resultadoOficial = $('of-resultado');
+
+  btnOficial.addEventListener('click', async () => {
+    const ncm = $<HTMLInputElement>('of-ncm').value.replace(/\D/g, '');
+    const uf = $<HTMLInputElement>('of-uf').value.toUpperCase().trim();
+    const municipio = Number($<HTMLInputElement>('of-municipio').value.replace(/\D/g, ''));
+    const base = parseMoeda($<HTMLInputElement>('op-valor').value);
+
+    resultadoOficial.hidden = false;
+
+    if (ncm.length !== 8) {
+      resultadoOficial.innerHTML =
+        '<strong>Informe o NCM</strong>A calculadora oficial identifica o tratamento do produto pelo código NCM de 8 dígitos.';
+      return;
+    }
+    if (base <= 0) {
+      resultadoOficial.innerHTML =
+        '<strong>Informe o valor da operação</strong>Preencha o valor no formulário acima antes de consultar.';
+      return;
+    }
+
+    btnOficial.disabled = true;
+    btnOficial.textContent = 'Consultando...';
+    resultadoOficial.innerHTML = '<strong>Consultando a calculadora oficial...</strong>';
+
+    try {
+      const resposta = await fetch('/api/rtc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base, ncm, uf, municipio }),
+      });
+
+      const corpo = await resposta.json().catch(() => null);
+
+      if (!resposta.ok || !corpo) {
+        // 4xx de negócio da API oficial vem com title/detail (RFC 7807).
+        const detalhe =
+          corpo?.detail ?? corpo?.erro ?? `A consulta falhou (HTTP ${resposta.status}).`;
+        resultadoOficial.innerHTML = `<strong>${corpo?.title ?? 'Não foi possível calcular'}</strong>${detalhe}`;
+        return;
+      }
+
+      const tot = corpo.total?.tribCalc?.IBSCBSTot;
+      const oficialCbs = Number(tot?.gCBS?.vCBS ?? 0);
+      const oficialIbs = Number(tot?.gIBS?.vIBS ?? 0);
+      const item = corpo.objetos?.[0]?.tribCalc?.IBSCBS?.gIBSCBS;
+      const memoria = item?.gCBS?.memoriaCalculo ?? '';
+
+      const local = calcularOperacao({
+        ano: Number($<HTMLSelectElement>('op-ano').value),
+        valorOperacao: base,
+        tratamento: $<HTMLSelectElement>('op-tratamento').value as Tratamento,
+      });
+
+      const bate =
+        Math.abs(oficialCbs - local.debitoCbs) <= 0.01 &&
+        Math.abs(oficialIbs - local.debitoIbs) <= 0.01;
+
+      resultadoOficial.innerHTML = [
+        `<strong>Resultado oficial (RFB/Serpro): CBS ${moeda(oficialCbs)} + IBS ${moeda(oficialIbs)}</strong>`,
+        `Nosso motor: CBS ${moeda(local.debitoCbs)} + IBS ${moeda(local.debitoIbs)} — ${
+          bate
+            ? 'os valores conferem.'
+            : 'há diferença: o NCM informado tem tratamento próprio na tabela oficial (redução, alíquota zero ou regime específico), diferente do selecionado no formulário.'
+        }`,
+        memoria ? `<em>Memória oficial: ${memoria}</em>` : '',
+      ]
+        .filter(Boolean)
+        .join('<br>');
+    } catch {
+      resultadoOficial.innerHTML =
+        '<strong>Proxy indisponível</strong>A API oficial não aceita chamadas diretas do navegador (CORS). Esta conferência funciona na versão hospedada na Vercel, onde o proxy serverless em /api/rtc faz a ponte.';
+    } finally {
+      btnOficial.disabled = false;
+      btnOficial.textContent = 'Consultar API oficial';
+    }
   });
 
   // ---------------------------------------------------- comparar sistemas

@@ -66,6 +66,25 @@ flutuante, e um `Math.round(x * 100)` ingênuo devolveria R$ 121,57 — um centa
 do valor publicado. `round2()` normaliza a precisão antes de deslocar o expoente. Há
 teste travando esse comportamento.
 
+## Integração com a Calculadora oficial da Receita Federal
+
+O motor de IBS/CBS é integrado à Calculadora da Reforma Tributária (RFB/Serpro,
+piloto do Regime Geral em `piloto-cbs.tributos.gov.br`) em duas camadas:
+
+1. **Validação automatizada** — `npm run validar:oficial` envia operações reais à
+   API oficial e compara com o motor local, centavo a centavo. Falha com exit 1
+   se houver divergência.
+2. **Conferência em runtime** — a página IBS/CBS tem o botão "Consultar API
+   oficial", que envia a operação (valor + NCM + UF + município) à fonte oficial
+   e mostra o resultado dela ao lado do nosso, incluindo a memória de cálculo
+   oficial. Como a API bloqueia CORS de origens externas (preflight 403), a
+   chamada passa pelo proxy serverless `api/rtc.js` (Vercel Function) — em host
+   estático sem proxy, o botão degrada com aviso explicativo.
+
+A API oficial não exige autenticação no piloto, mas há sinalização pública de
+que Receita/Serpro poderão cobrar pelo uso futuramente — se acontecer, o proxy
+é o único ponto a ajustar.
+
 ## Antes de publicar
 
 1. Ajuste `site` em `astro.config.mjs` para o domínio real (canonical e JSON-LD dependem disso).
